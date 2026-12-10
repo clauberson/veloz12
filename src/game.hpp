@@ -19,6 +19,8 @@ inline std::array<Stage,6> stages{{
 }};
 struct PhysicsTuning {double maxSpeed=1, accel=1, brake=1, steer=1;};
 inline PhysicsTuning physicsTuning{};
+struct CheckpointSettings {bool enabled=true; int retries=2; double penalty=5;};
+inline CheckpointSettings checkpointSettings{};
 struct Input {bool left=false,right=false,gas=false,brake=false,boost=false;};
 // Surface modifiers mirror the *structure* of the original game's surfparm.csv
 // (multiplicative speed/brake/grip adjustments). Numbers are original.
@@ -85,15 +87,21 @@ class Game {
  public:
  int stage=0; State state=State::Menu; double distance=0,speed=0,x=0,vx=0,time=0; int passed=0, eliminated=0, score=0, combo=0, nearMisses=0; double comboTimer=0;
  double boost=0, boostTimer=0; std::string lastEvent; double eventTimer=0;
- int shield=0; double slowTimer=0, invuln=0, pickupAt=0; double jumpV=0, airHeight=0; bool airborne=false; std::vector<Pickup> pickups;
+ int shield=0; double slowTimer=0, invuln=0, pickupAt=0; double jumpV=0, airHeight=0, checkpoint=0; bool airborne=false; int retries=0; std::vector<Pickup> pickups;
  std::vector<Car> cars; std::string reason;
  explicit Game(unsigned seed=20261210):rng(seed),aiRng(seed^0x9E3779B9u),baseSeed(seed){}
  const Stage& cfg()const{return stages[stage];}
  Surface surface()const{return surfaceAt(stage,distance);}
- void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();combo=0;comboTimer=0;nearMisses=0;boost=0;boostTimer=0;lastEvent.clear();eventTimer=0;shield=0;slowTimer=0;invuln=0;pickupAt=320;pickups.clear();jumpV=0;airHeight=0;airborne=false;cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); aiRng.seed(baseSeed+stage*104729u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; double sp=rand(26,43)+stage*1.1; cars.push_back({z,lane(l),sp,.78,i%7,false,true,true,lane(l),rand(1,5),i+1,sp,aiRand(0,.4),aiRand(2,5),0,false,i%4,rivalTags[i],0.0,0.0});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
+ void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();combo=0;comboTimer=0;nearMisses=0;boost=0;boostTimer=0;lastEvent.clear();eventTimer=0;shield=0;slowTimer=0;invuln=0;pickupAt=320;pickups.clear();jumpV=0;airHeight=0;airborne=false;checkpoint=0;retries=0;cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); aiRng.seed(baseSeed+stage*104729u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; double sp=rand(26,43)+stage*1.1; cars.push_back({z,lane(l),sp,.78,i%7,false,true,true,lane(l),rand(1,5),i+1,sp,aiRand(0,.4),aiRand(2,5),0,false,i%4,rivalTags[i],0.0,0.0});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
  void newRun(){score=0;start(0);}
  void next(){if(state!=State::Complete)return; if(stage==5)state=State::Won;else start(stage+1);}
- void fail(std::string why){state=State::Crashed;reason=std::move(why);}
+ void fail(std::string why){
+  if(checkpointSettings.enabled&&retries<checkpointSettings.retries&&(why=="COLISAO - ELIMINADO"||why=="SAIDA DA PISTA")){
+   retries++;time+=checkpointSettings.penalty;distance=checkpoint;speed=20;x=lane(1);vx=0;invuln=1.5;
+   lastEvent="REINICIO NO CHECKPOINT +"+std::to_string(int(checkpointSettings.penalty))+"s";eventTimer=2.0;return;
+  }
+  state=State::Crashed;reason=std::move(why);
+ }
  int rank()const{int r=1;for(auto&c:cars)if(c.rival&&c.alive&&c.z>distance)r++;return r;}
  int survivors()const{return 12-eliminated;}
  void step(double dt,Input in){if(state!=State::Racing||dt<=0)return;dt=std::min(dt,.05);time+=dt;eventTimer=std::max(0.0,eventTimer-dt);slowTimer=std::max(0.0,slowTimer-dt);invuln=std::max(0.0,invuln-dt);const auto&s=cfg();double prev=distance, oldx=x;
@@ -109,6 +117,8 @@ class Game {
  if(std::abs(x)>4.90){fail("SAIDA DA PISTA");return;}
  if(!airborne)for(const auto&zn:stageZones(stage))if(zn.type==Surface::Ramp&&prev<zn.to&&distance>=zn.to){airborne=true;airHeight=0;jumpV=zn.strength>0?zn.strength:9;lastEvent="SALTO";eventTimer=1.2;break;}
  if(airborne){airHeight+=jumpV*dt;jumpV-=22*dt;if(airHeight<=0){airHeight=0;jumpV=0;airborne=false;lastEvent="POUSO";eventTimer=1.0;}}
+ double mark=std::floor(distance/700.0)*700.0;
+ if(mark>checkpoint&&mark<=distance){checkpoint=mark;lastEvent="CHECKPOINT";eventTimer=1.2;}
  while(pickupAt<distance+690){pickups.push_back({pickupAt,lane(aiRi(0,3)),static_cast<PickupType>(aiRi(0,2)),true});pickupAt+=aiRand(300,450);}
  for(auto&p:pickups)if(p.active&&p.z>=prev&&p.z<=distance&&std::abs(p.x-x)<1.2){p.active=false;score+=50;
   if(p.type==PickupType::Shield){shield=1;lastEvent="ESCUDO COLETADO";}

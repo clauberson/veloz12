@@ -62,6 +62,7 @@ void render(Draw&d,const Game&g,Camera cam,const Car* ghost=nullptr,double ghost
   d.rect(19,220,150,10,black);d.rect(19,220,int(150*clamp(g.boost,0,1)),10,g.boost>=.99?accent:white);if(g.combo>1)d.text(19,234,"COMBO "+std::to_string(g.combo),1,accent);
   if(g.shield)d.text(19,248,"ESCUDO",1,{110,180,255});
   if(g.slowTimer>0)d.text(100,248,"REDUTOR",1,{180,120,255});
+  if(checkpointSettings.enabled)d.text(19,262,"RETRIES "+std::to_string(checkpointSettings.retries-g.retries)+"/"+std::to_string(checkpointSettings.retries),1,accent);
   d.rect(776,114,164,50,black);d.text(788,123,std::to_string(int(g.speed*3.6))+" KM/H",2,white);d.text(788,146,std::to_string(int(std::max(0.0,g.cfg().length-g.distance)))+" M RESTANTES",1,accent);
   d.text(320,60,"PISO "+std::string(surfaceName(g.surface())),1,accent);
   if(g.airborne)d.text(320,116,"AR",2,accent);

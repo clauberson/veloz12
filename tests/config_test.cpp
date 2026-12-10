@@ -20,6 +20,9 @@ int main(){try{
  check(cameraPresets[2].focal==700,"camera applied");
  check(!applyCameraRow("unknown,700,160,1.8"),"invalid camera mode rejected");
  applyCameraRow("far,690,158,1.9");
+ check(applyGameRow("1,2,5")&&checkpointSettings.enabled,"checkpoint config");
+ check(!applyGameRow("1,9,5"),"invalid retries rejected");
+ applyGameRow("1,2,5");
  check(!loadConfig("/caminho/que/nao/existe"),"missing config is non-fatal");
  check(stages[0].length==2600&&physicsTuning.accel==1.0,"defaults survive missing config");
  std::cout<<"Config checks passed\n";

@@ -8,7 +8,7 @@ Demo completa em vídeo (16 s, 960 × 540): [previews/demo.mp4](previews/demo.mp
 
 ## Jogabilidade
 
-Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais têm nome e estilo próprio (cauteloso, agressivo, muralha), usam mudança de faixa, intenção de linha e acompanhamento suave da distância, e podem ser eliminados por colisões. O tráfego sinaliza, troca de faixa e freia quando você se aproxima. Passar rente de um carro sem bater aumenta o combo, pontua e enche o medidor de turbo. Na pista aparecem três itens originais: escudo (absorve uma colisão), turbo extra e redutor (atrasa os rivais por 2,5 s). Rampas permitem saltar sobre o tráfego — pousar sobre um carro elimina. Trechos de areia, cascalho, água, gelo, asfalto quente e maglev alteram velocidade, frenagem e aderência. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
+Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais têm nome e estilo próprio (cauteloso, agressivo, muralha), usam mudança de faixa, intenção de linha e acompanhamento suave da distância, e podem ser eliminados por colisões. O tráfego sinaliza, troca de faixa e freia quando você se aproxima. Passar rente de um carro sem bater aumenta o combo, pontua e enche o medidor de turbo. Na pista aparecem três itens originais: escudo (absorve uma colisão), turbo extra e redutor (atrasa os rivais por 2,5 s). Rampas permitem saltar sobre o tráfego — pousar sobre um carro elimina. Após uma colisão ou saída de pista, você volta ao último checkpoint com +5 s, até duas vezes; `config/game.csv` com `checkpoints=0` restaura a regra original de eliminação imediata. Trechos de areia, cascalho, água, gelo, asfalto quente e maglev alteram velocidade, frenagem e aderência. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
 
 | Fase | Ambiente | Distância | Tempo máximo |
 |---|---|---:|---:|
@@ -87,7 +87,7 @@ SDL_VIDEODRIVER=dummy ./build/veloz12 --demo 16 | ffmpeg -f rawvideo -pix_fmt rg
 - `src/main.cpp`: gráficos SDL2, quatro câmeras com transição suave, projeção de estrada, cockpit, retrovisor, minimapa, HUD, menus e loop de simulação.
 - `src/ghost.hpp`: gravação a 30 Hz e reprodução da melhor volta, inteiramente em memória.
 - `src/audio.hpp`: áudio procedural sintetizado em tempo real (motor, impacto, música e aviso de última volta), sem arquivos externos.
-- `src/config.hpp` + `config/*.csv`: ajustes opcionais de fases, física e câmera; valores ausentes ou inválidos mantêm os padrões compilados.
+- `src/config.hpp` + `config/*.csv`: ajustes opcionais de fases, física, câmera e checkpoints; valores ausentes ou inválidos mantêm os padrões compilados.
 - `src/telemetry.hpp`: instrumentação leve de `step()` e renderização, exibida com F3.
 - `src/sdl_compat.hpp`: cabeçalho SDL2 normal quando disponível; fallback ABI mínimo para Linux com runtime sem headers, incluindo áudio.
 - `tests/`: testes automatizados de regras, campanha, ghost e configuração.

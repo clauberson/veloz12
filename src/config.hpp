@@ -43,6 +43,14 @@ inline bool applyCameraRow(const std::string& line){
   cameraPresets[id]={fo,ho,li};return true;
  }catch(...){return false;}
 }
+inline bool applyGameRow(const std::string& line){
+ auto f=csvLine(line);if(f.size()<3)return false;
+ try{
+  int on=std::stoi(f[0]),retries=std::stoi(f[1]);double penalty=std::stod(f[2]);
+  if((on!=0&&on!=1)||retries<0||retries>5||penalty<0||penalty>20)return false;
+  checkpointSettings={on!=0,retries,penalty};return true;
+ }catch(...){return false;}
+}
 inline bool loadConfigFile(const std::string& path){
  std::ifstream fs(path);if(!fs)return false;
  bool ok=false;std::string line;
@@ -53,6 +61,7 @@ inline bool loadConfigFile(const std::string& path){
   if(name=="stages.csv")ok|=applyStageRow(line);
   else if(name=="physics.csv")ok|=applyPhysicsRow(line);
   else if(name=="camera.csv")ok|=applyCameraRow(line);
+  else if(name=="game.csv")ok|=applyGameRow(line);
  }
  return ok;
 }
@@ -60,6 +69,7 @@ inline bool loadConfig(const std::string& dir){
  bool ok=loadConfigFile(dir+"/stages.csv");
  ok|=loadConfigFile(dir+"/physics.csv");
  ok|=loadConfigFile(dir+"/camera.csv");
+ ok|=loadConfigFile(dir+"/game.csv");
  return ok;
 }
 }
