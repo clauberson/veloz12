@@ -1,0 +1,8 @@
+/build/
+/build-*/
+/bin/
+/.idea/
+/.vscode/
+*.o
+*.obj
+*.exe

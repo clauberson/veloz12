@@ -1,0 +1,35 @@
+Internal ctest changing into directory: /mnt/data/veloz/build
+UpdateCTestConfiguration  from :/mnt/data/veloz/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/mnt/data/veloz/build/DartConfiguration.tcl
+Test project /mnt/data/veloz/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: game_rules
+
+1: Test command: /mnt/data/veloz/build/game_tests
+1: Working Directory: /mnt/data/veloz/build
+1: Test timeout computed to be: 10000000
+1: All game rules passed
+1/2 Test #1: game_rules .......................   Passed    0.00 sec
+test 2
+    Start 2: campaign_six_stages
+
+2: Test command: /mnt/data/veloz/build/campaign_test
+2: Working Directory: /mnt/data/veloz/build
+2: Test timeout computed to be: 180
+2: Stage 1: 2600.48 m, 42.825 s, rank 1,
+2: Stage 2: 3300.1 m, 55.7667 s, rank 1,
+2: Stage 3: 3900.34 m, 78.3417 s, rank 1,
+2: Stage 4: 4500.28 m, 85.675 s, rank 1,
+2: Stage 5: 4900.36 m, 89.5 s, rank 1,
+2: Stage 6: 5500.11 m, 169.242 s, rank 1,
+2/2 Test #2: campaign_six_stages ..............   Passed    6.82 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   6.83 sec

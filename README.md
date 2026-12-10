@@ -1,0 +1,80 @@
+# VELOZ / 12
+
+Jogo original de corrida e sobrevivência em C++17, inspirado na dinâmica observada no vídeo de Quickdrive: câmera dentro do carro, tráfego, doze pilotos e eliminação por colisão. Não é uma reprodução do jogo original. Gráficos pseudo-3D low-poly desenhados por código com SDL2, sem assets externos. Resolução lógica 960 × 540, janela redimensionável.
+
+![Captura da fase Costa Dourada](previews/fase-1.png)
+
+## Jogabilidade
+
+Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais usam lógica de mudança de faixa e podem ser eliminados por colisões. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
+
+| Fase | Ambiente | Distância | Tempo máximo |
+|---|---|---:|---:|
+| 1 | Costa Dourada | 2.600 m | 110 s |
+| 2 | Serra Verde | 3.300 m | 135 s |
+| 3 | Rota de Cobre | 3.900 m | 155 s |
+| 4 | Metro Neon | 4.500 m | 180 s |
+| 5 | Frente Fria (chuva, aderência reduzida) | 4.900 m | 205 s |
+| 6 | Última Luz | 5.500 m | 225 s |
+
+### Controles
+
+- W / seta para cima: acelerar
+- S / seta para baixo / espaço: frear
+- A / D ou setas laterais: direção
+- C: alternar visualização cockpit/externa estilizada
+- P: pausar/retomar
+- Enter: iniciar, avançar fase, retomar ou repetir
+- R: repetir após eliminação
+- Esc: sair
+
+## Executar em Linux (Ubuntu/Debian)
+
+Requisitos: SDL2 >= 2.0.18, compilador C++17, CMake >= 3.18. Abra um terminal na pasta extraída:
+
+```sh
+sudo apt update
+sudo apt install build-essential cmake libsdl2-dev
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/veloz12
+```
+
+O repositório distribui o código-fonte; compile localmente usando os comandos acima.
+
+## Compilar no Windows 10/11
+
+Instale Visual Studio 2022 com desenvolvimento desktop em C++, CMake e vcpkg. No PowerShell (ajuste o caminho do vcpkg):
+
+```powershell
+$env:VCPKG_ROOT = 'C:\vcpkg'
+& "$env:VCPKG_ROOT\vcpkg.exe" install sdl2:x64-windows
+cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+cmake --build build --config Release
+.\build\Release\veloz12.exe
+```
+
+A DLL SDL2.dll deve estar ao lado do executável ou em um diretório no PATH (normalmente o vcpkg/CMake a copia automaticamente). O build para Windows não foi executado no ambiente de criação.
+
+## Testes
+
+```sh
+ctest --test-dir build -C Release --output-on-failure
+```
+
+`game_rules`: valida transições, aceleração, frenagem, pausa, colisão, saída de pista, limite de tempo, rivais eliminados e placar. `campaign_six_stages`: piloto automatizado de previsão que percorre a campanha inteira usando o mesmo `Input` e passo de simulação de 120 Hz. Esse teste usa previsão do estado interno; comprova a existência de um percurso para a seed padrão, não a dificuldade para jogadores humanos.
+
+`previews/` contém capturas das seis fases renderizadas pelo próprio executável. Para gerar uma captura local, em Linux:
+
+```sh
+SDL_VIDEODRIVER=dummy ./build/veloz12 --preview fase.ppm 4
+```
+
+## Arquitetura
+
+- `src/game.hpp`: regras, seis configurações de fase, física simplificada, tráfego, rivais, estados e pontuação.
+- `src/main.cpp`: gráficos SDL2, projeção de estrada, cockpit, retrovisor, HUD, menus e loop de simulação.
+- `src/sdl_compat.hpp`: cabeçalho SDL2 normal quando disponível; fallback ABI mínimo para Linux com runtime sem headers.
+- `tests/`: testes automatizados de regras e campanha.
+
+Limitações: sem áudio, multiplayer, persistência de recordes, modelos 3D reais ou suporte a gamepad. A renderização e a simulação foram verificadas em Linux com driver de vídeo virtual, não em sessão gráfica física. O código e o projeto são editáveis; o jogo não depende de conexão de rede para rodar.
