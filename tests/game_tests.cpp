@@ -13,4 +13,12 @@ Car behind{}; behind.z=rb.distance-55; behind.x=lane(3); behind.speed=behind.bas
 rb.cars.push_back(ahead); rb.cars.push_back(behind);
 for(int i=0;i<12;i++) rb.step(1./120,{});
 check(rb.cars[0].speed<rb.cars[1].speed,"rubber-banding by relative gap");
+Game cb; cb.start(0); cb.cars.clear();
+Car near{}; near.z=cb.distance+18; near.x=cb.x+2.0; near.speed=10; near.w=.78; near.alive=true; near.id=0;
+cb.cars.push_back(near);
+for(int i=0;i<300;i++) cb.step(1./120,{});
+check(cb.combo>0&&cb.boost>0&&cb.nearMisses>0,"near miss builds combo and boost");
+double before=cb.speed;
+for(int i=0;i<30;i++) cb.step(1./120,{false,false,true,false,true});
+check(cb.speed>before,"boost accelerates");
 std::cout<<"All game rules passed\n";}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

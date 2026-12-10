@@ -8,7 +8,7 @@ Demo completa em vídeo (16 s, 960 × 540): [previews/demo.mp4](previews/demo.mp
 
 ## Jogabilidade
 
-Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais usam lógica de mudança de faixa, intenção de linha e acompanhamento suave da distância, e podem ser eliminados por colisões. Trechos de areia, cascalho, água, gelo, asfalto quente e maglev alteram velocidade, frenagem e aderência. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
+Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais usam lógica de mudança de faixa, intenção de linha e acompanhamento suave da distância, e podem ser eliminados por colisões. Passar rente de um carro sem bater aumenta o combo, pontua e enche o medidor de turbo. Trechos de areia, cascalho, água, gelo, asfalto quente e maglev alteram velocidade, frenagem e aderência. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
 
 | Fase | Ambiente | Distância | Tempo máximo |
 |---|---|---:|---:|
@@ -24,6 +24,7 @@ Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Des
 - W / seta para cima: acelerar
 - S / seta para baixo / espaço: frear
 - A / D ou setas laterais: direção
+- Shift: turbo, alimentado por quase-colisões (combo)
 - C: alternar entre cockpit, perseguição, perseguição ampla e baixa
 - M: ativar/silenciar o áudio procedural
 - F3: alternar painel de telemetria (tempo de simulação, desenho e nº de carros)

@@ -19,7 +19,7 @@ inline std::array<Stage,6> stages{{
 }};
 struct PhysicsTuning {double maxSpeed=1, accel=1, brake=1, steer=1;};
 inline PhysicsTuning physicsTuning{};
-struct Input {bool left=false,right=false,gas=false,brake=false;};
+struct Input {bool left=false,right=false,gas=false,brake=false,boost=false;};
 // Surface modifiers mirror the *structure* of the original game's surfparm.csv
 // (multiplicative speed/brake/grip adjustments). Numbers are original.
 enum class Surface {None, Asphalt, Sand, Gravel, Water, Ice, Tar, Maglev};
@@ -60,7 +60,7 @@ inline Surface surfaceAt(int stage,double z){
   return Surface::Asphalt;
 }
 struct Car {double z,x,speed,w; int color; bool truck=false,rival=false,alive=true; double target=0, cooldown=0; int id=0;
-  double baseSpeed=0, aiTimer=0, lineTimer=0; int lineBias=0;};
+  double baseSpeed=0, aiTimer=0, lineTimer=0; int lineBias=0; bool nearMissed=false;};
 enum class State {Menu, Racing, Paused, Crashed, Complete, Won};
 inline double clamp(double x,double a,double b){return std::max(a,std::min(b,x));}
 inline double lane(int i){return -3.6+2.4*i;}
@@ -76,20 +76,24 @@ class Game {
  int aiRi(int a,int b){return std::uniform_int_distribution<int>(a,b)(aiRng);}
  void traffic(double z){int l=ri(0,3); bool truck=rand(0,1)<(stage==2?.45:.22); cars.push_back({z,lane(l),rand(23,30),truck?1.02:.78,ri(0,6),truck,false,true,lane(l),rand(3,9),0});}
  public:
- int stage=0; State state=State::Menu; double distance=0,speed=0,x=0,vx=0,time=0; int passed=0, eliminated=0, score=0; std::vector<Car> cars; std::string reason;
+ int stage=0; State state=State::Menu; double distance=0,speed=0,x=0,vx=0,time=0; int passed=0, eliminated=0, score=0, combo=0, nearMisses=0; double comboTimer=0;
+ double boost=0, boostTimer=0; std::vector<Car> cars; std::string reason;
  explicit Game(unsigned seed=20261210):rng(seed),aiRng(seed^0x9E3779B9u),baseSeed(seed){}
  const Stage& cfg()const{return stages[stage];}
  Surface surface()const{return surfaceAt(stage,distance);}
- void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); aiRng.seed(baseSeed+stage*104729u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; double sp=rand(26,43)+stage*1.1; cars.push_back({z,lane(l),sp,.78,i%7,false,true,true,lane(l),rand(1,5),i+1,sp,aiRand(0,.4),aiRand(2,5),0});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
+ void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();combo=0;comboTimer=0;nearMisses=0;boost=0;boostTimer=0;cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); aiRng.seed(baseSeed+stage*104729u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; double sp=rand(26,43)+stage*1.1; cars.push_back({z,lane(l),sp,.78,i%7,false,true,true,lane(l),rand(1,5),i+1,sp,aiRand(0,.4),aiRand(2,5),0});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
  void newRun(){score=0;start(0);}
  void next(){if(state!=State::Complete)return; if(stage==5)state=State::Won;else start(stage+1);}
  void fail(std::string why){state=State::Crashed;reason=std::move(why);}
  int rank()const{int r=1;for(auto&c:cars)if(c.rival&&c.alive&&c.z>distance)r++;return r;}
  int survivors()const{return 12-eliminated;}
  void step(double dt,Input in){if(state!=State::Racing||dt<=0)return;dt=std::min(dt,.05);time+=dt;const auto&s=cfg();double prev=distance, oldx=x;
+ if(in.boost&&boost>0&&boostTimer<=0){boostTimer=1.2;boost=std::max(0.0,boost-.38);}
+ boostTimer=std::max(0.0,boostTimer-dt);
+ comboTimer=std::max(0.0,comboTimer-dt);if(comboTimer<=0)combo=0;
  const SurfaceMod sm=surfaceMod(surfaceAt(stage,distance));
- double maxSpeed=(64+stage*2.5)*sm.speed*physicsTuning.maxSpeed;
- speed=clamp(speed+(in.gas?12.5*sm.accel*physicsTuning.accel: -4.5)*dt-(in.brake?25*sm.brake*physicsTuning.brake:0)*dt,0,maxSpeed);
+ double maxSpeed=(64+stage*2.5)*sm.speed*physicsTuning.maxSpeed*(boostTimer>0?1.22:1.0);
+ speed=clamp(speed+(in.gas?12.5*sm.accel*physicsTuning.accel*(boostTimer>0?1.35:1.0): -4.5)*dt-(in.brake?25*sm.brake*physicsTuning.brake:0)*dt,0,maxSpeed);
  double steer=(int(in.right)-int(in.left));double desired=steer*(2.2+speed*.069)*s.grip*sm.grip*physicsTuning.steer;
  vx+=(desired-vx)*std::min(1.0,dt*(in.left||in.right?7.0:9.0)*s.grip*sm.grip);
  x+=vx*dt-slope(distance,s)*speed*dt*.48;distance+=speed*dt;
@@ -109,6 +113,7 @@ class Game {
  if(c.rival){bool blocked=false;for(const auto&o:cars)if(&o!=&c&&o.alive&&std::abs(o.z-c.z)<14&&std::abs(o.x-c.target)<1.5)blocked=true;if(!blocked)c.x+=clamp(c.target-c.x,-1.6*dt,1.6*dt);}
  double a=oldz-prev,b=c.z-distance;double t=std::abs(b-a)>1e-9?clamp(-a/(b-a),0,1):0;double dz=a+(b-a)*t;double dx=(oldcx-oldx)+(c.x-x-oldcx+oldx)*t;
  if(std::abs(dz)<(c.truck?5.6:3.3)&&std::abs(dx)<c.w+.78){fail("COLISAO - ELIMINADO");return;}
+ if(!c.nearMissed&&((a>0&&b<=0)||(a<0&&b>0))&&std::abs(dx)<c.w+2.0){c.nearMissed=true;combo=std::min(combo+1,20);comboTimer=2.5;boost=std::min(1.0,boost+.12+combo*.01);score+=25*combo;nearMisses++;}
  if(a>0&&b<=0)passed++;
  }
  for(auto&c:cars)if(c.rival&&c.alive){for(auto&o:cars)if(&c!=&o&&o.alive&&std::abs(c.z-o.z)<(o.truck?5.6:3.4)&&std::abs(c.x-o.x)<c.w+o.w){c.alive=false;eliminated++;break;}}
