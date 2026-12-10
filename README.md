@@ -8,7 +8,7 @@ Demo completa em vídeo (16 s, 960 × 540): [previews/demo.mp4](previews/demo.mp
 
 ## Jogabilidade
 
-Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais têm nome e estilo próprio (cauteloso, agressivo, muralha), usam mudança de faixa, intenção de linha e acompanhamento suave da distância, e podem ser eliminados por colisões. O tráfego sinaliza, troca de faixa e freia quando você se aproxima. Passar rente de um carro sem bater aumenta o combo, pontua e enche o medidor de turbo. Na pista aparecem três itens originais: escudo (absorve uma colisão), turbo extra e redutor (atrasa os rivais por 2,5 s). Rampas permitem saltar sobre o tráfego — pousar sobre um carro elimina. Após uma colisão ou saída de pista, você volta ao último checkpoint com +5 s, até duas vezes; `config/game.csv` com `checkpoints=0` restaura a regra original de eliminação imediata. Trechos de areia, cascalho, água, gelo, asfalto quente e maglev alteram velocidade, frenagem e aderência. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
+Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais têm nome e estilo próprio (cauteloso, agressivo, muralha), usam mudança de faixa, intenção de linha e acompanhamento suave da distância, e podem ser eliminados por colisões. O tráfego sinaliza, troca de faixa e freia quando você se aproxima. Passar rente de um carro sem bater aumenta o combo, pontua e enche o medidor de turbo. Na pista aparecem três itens originais: escudo (absorve uma colisão), turbo extra e redutor (atrasa os rivais por 2,5 s). Rampas permitem saltar sobre o tráfego — pousar sobre um carro elimina. Após uma colisão ou saída de pista, você volta ao último checkpoint com +5 s, até duas vezes; `config/game.csv` com `checkpoints=0` restaura a regra original de eliminação imediata. Cada fase concluída rende medalha (ouro/prata/bronze pelo tempo), salva recordes entre execuções e desbloqueia pinturas. Trechos de areia, cascalho, água, gelo, asfalto quente e maglev alteram velocidade, frenagem e aderência. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
 
 | Fase | Ambiente | Distância | Tempo máximo |
 |---|---|---:|---:|
@@ -27,6 +27,7 @@ Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Des
 - Shift: turbo, alimentado por quase-colisões (combo)
 - C: alternar entre cockpit, perseguição, perseguição ampla e baixa
 - M: ativar/silenciar o áudio procedural
+- V: alternar pintura desbloqueada do carro
 - F3: alternar painel de telemetria (tempo de simulação, desenho e nº de carros)
 - P: pausar/retomar
 - Enter: iniciar, avançar fase, retomar ou repetir
@@ -67,7 +68,7 @@ A DLL SDL2.dll deve estar ao lado do executável ou em um diretório no PATH (no
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-`game_rules`: valida transições, aceleração, frenagem, pausa, colisão, saída de pista, limite de tempo, superfícies, distanciamento de rivais e placar. `campaign_six_stages`: piloto automatizado de previsão que percorre a campanha inteira usando o mesmo `Input` e passo de simulação de 120 Hz. Esse teste usa previsão do estado interno; comprova a existência de um percurso para a seed padrão, não a dificuldade para jogadores humanos. `ghost_replay`: valida amostragem, interpolação e persistência da melhor volta em memória. `config_fallback`: valida o parser CSV, a aplicação de overrides e a resistência a arquivos ausentes ou inválidos.
+`game_rules`: valida transições, aceleração, frenagem, pausa, colisão, saída de pista, limite de tempo, superfícies, distanciamento de rivais e placar. `campaign_six_stages`: piloto automatizado de previsão que percorre a campanha inteira usando o mesmo `Input` e passo de simulação de 120 Hz. Esse teste usa previsão do estado interno; comprova a existência de um percurso para a seed padrão, não a dificuldade para jogadores humanos. `ghost_replay`: valida amostragem, interpolação e persistência da melhor volta em memória. `config_fallback`: valida o parser CSV, a aplicação de overrides e a resistência a arquivos ausentes ou inválidos. `records_medals`: valida limiares de medalha, persistência e atualização do melhor resultado.
 
 `previews/` contém capturas das seis fases renderizadas pelo próprio executável. Para gerar uma captura local, em Linux:
 
@@ -88,10 +89,11 @@ SDL_VIDEODRIVER=dummy ./build/veloz12 --demo 16 | ffmpeg -f rawvideo -pix_fmt rg
 - `src/ghost.hpp`: gravação a 30 Hz e reprodução da melhor volta, inteiramente em memória.
 - `src/audio.hpp`: áudio procedural sintetizado em tempo real (motor, impacto, música e aviso de última volta), sem arquivos externos.
 - `src/config.hpp` + `config/*.csv`: ajustes opcionais de fases, física, câmera e checkpoints; valores ausentes ou inválidos mantêm os padrões compilados.
+- `src/records.hpp`: medalhas por tempo, recordes persistentes em `~/.veloz12/records.csv` e pinturas desbloqueáveis.
 - `src/telemetry.hpp`: instrumentação leve de `step()` e renderização, exibida com F3.
 - `src/sdl_compat.hpp`: cabeçalho SDL2 normal quando disponível; fallback ABI mínimo para Linux com runtime sem headers, incluindo áudio.
 - `tests/`: testes automatizados de regras, campanha, ghost e configuração.
 
 As sequências aleatórias de tráfego e IA usam seeds fixas por fase, separadas entre si; editar `config/*.csv` altera parâmetros, não a ordem dos sorteios.
 
-Limitações: sem multiplayer, persistência de recordes entre execuções, modelos 3D reais ou suporte a gamepad. O áudio depende de um dispositivo SDL2; se não houver, o jogo segue silencioso. A renderização e a simulação foram verificadas em Linux com driver de vídeo virtual, não em sessão gráfica física. O código e o projeto são editáveis; o jogo não depende de conexão de rede para rodar.
+Limitações: sem multiplayer, modelos 3D reais ou suporte a gamepad. O áudio depende de um dispositivo SDL2; se não houver, o jogo segue silencioso. A renderização e a simulação foram verificadas em Linux com driver de vídeo virtual, não em sessão gráfica física. O código e o projeto são editáveis; o jogo não depende de conexão de rede para rodar.
