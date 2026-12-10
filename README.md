@@ -2,7 +2,9 @@
 
 Jogo original de corrida e sobrevivência em C++17, inspirado na dinâmica observada no vídeo de Quickdrive: câmera dentro do carro, tráfego, doze pilotos e eliminação por colisão. Não é uma reprodução do jogo original. Gráficos pseudo-3D low-poly desenhados por código com SDL2, sem assets externos. Resolução lógica 960 × 540, janela redimensionável.
 
-![Captura da fase Costa Dourada](previews/fase-1.png)
+![Demo do VELOZ / 12](previews/demo.gif)
+
+Demo completa em vídeo (16 s, 960 × 540): [previews/demo.mp4](previews/demo.mp4). O clipe alterna as quatro câmeras e foi gravado pelo próprio executável, com um piloto automatizado.
 
 ## Jogabilidade
 
@@ -70,6 +72,12 @@ ctest --test-dir build -C Release --output-on-failure
 
 ```sh
 SDL_VIDEODRIVER=dummy ./build/veloz12 --preview fase.ppm 4
+```
+
+Para gravar a demo em vídeo, o modo `--demo` escreve quadros RGB24 na saída padrão (30 fps):
+
+```sh
+SDL_VIDEODRIVER=dummy ./build/veloz12 --demo 16 | ffmpeg -f rawvideo -pix_fmt rgb24 -s 960x540 -r 30 -i - -c:v libx264 -pix_fmt yuv420p previews/demo.mp4
 ```
 
 ## Arquitetura
