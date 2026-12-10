@@ -17,38 +17,93 @@ inline constexpr std::array<Stage,6> stages{{
  {"06 / ULTIMA LUZ","FINAL | TRAFEGO EXTREMO",5500,1.90,1.65,225,.87,{171,93,111},{253,177,116},{116,96,83},{97,62,84},{255,195,76},false,false}
 }};
 struct Input {bool left=false,right=false,gas=false,brake=false;};
-struct Car {double z,x,speed,w; int color; bool truck=false,rival=false,alive=true; double target=0, cooldown=0; int id=0;};
+// Surface modifiers mirror the *structure* of the original game's surfparm.csv
+// (multiplicative speed/brake/grip adjustments). Numbers are original.
+enum class Surface {None, Asphalt, Sand, Gravel, Water, Ice, Tar, Maglev};
+struct SurfaceMod {double speed, accel, brake, grip;};
+struct Zone {double from=0,to=0; Surface type=Surface::None;};
+inline constexpr SurfaceMod surfaceMod(Surface s){
+  switch(s){
+    case Surface::Sand:   return {.90,.88,1.0,.78};
+    case Surface::Gravel: return {.94,.93,1.0,.86};
+    case Surface::Water:  return {.82,.84,.90,.62};
+    case Surface::Ice:    return {1.0,1.0,.35,.28};
+    case Surface::Tar:    return {.74,.90,1.0,.88};
+    case Surface::Maglev: return {1.06,1.08,1.0,1.05};
+    default:              return {1.0,1.0,1.0,1.0};
+  }
+}
+inline const char* surfaceName(Surface s){
+  switch(s){
+    case Surface::Sand: return "AREIA"; case Surface::Gravel: return "CASCALHO";
+    case Surface::Water: return "AGUA"; case Surface::Ice: return "GELO";
+    case Surface::Tar: return "ASFALTO QUENTE"; case Surface::Maglev: return "MAGLEV";
+    default: return "ASFALTO";
+  }
+}
+inline std::array<Zone,4> stageZones(int stage){
+  switch(stage){
+    case 0: return {{{900,1250,Surface::Sand},{1900,2150,Surface::Gravel},Zone{},Zone{}}};
+    case 1: return {{{1100,1700,Surface::Gravel},{2600,2900,Surface::Gravel},Zone{},Zone{}}};
+    case 2: return {{{1200,2400,Surface::Sand},{3000,3400,Surface::Sand},Zone{},Zone{}}};
+    case 3: return {{{2000,2800,Surface::Maglev},{3600,4100,Surface::Maglev},Zone{},Zone{}}};
+    case 4: return {{{800,1500,Surface::Water},{2100,2800,Surface::Water},{3500,4200,Surface::Water},{4400,4700,Surface::Ice}}};
+    case 5: return {{{3000,3400,Surface::Maglev},{4200,5000,Surface::Tar},Zone{},Zone{}}};
+    default: return {Zone{},Zone{},Zone{},Zone{}};
+  }
+}
+inline Surface surfaceAt(int stage,double z){
+  for(const auto&zn:stageZones(stage)) if(zn.type!=Surface::None&&z>=zn.from&&z<zn.to) return zn.type;
+  return Surface::Asphalt;
+}
+struct Car {double z,x,speed,w; int color; bool truck=false,rival=false,alive=true; double target=0, cooldown=0; int id=0;
+  double baseSpeed=0, aiTimer=0, lineTimer=0; int lineBias=0;};
 enum class State {Menu, Racing, Paused, Crashed, Complete, Won};
 inline double clamp(double x,double a,double b){return std::max(a,std::min(b,x));}
 inline double lane(int i){return -3.6+2.4*i;}
 inline double road(double z,const Stage&s){return s.curve*(3.0*std::sin(z/280.0)+1.6*std::sin(z/113.0));}
 inline double slope(double z,const Stage&s){return s.curve*(3.0/280*std::cos(z/280)+1.6/113*std::cos(z/113));}
 class Game {
- std::mt19937 rng; unsigned baseSeed; double spawnAt=0;
+ // Separate AI stream: new decisions must not perturb the traffic seed used
+ // by the deterministic campaign test.
+ std::mt19937 rng, aiRng; unsigned baseSeed; double spawnAt=0;
  double rand(double a,double b){return std::uniform_real_distribution<double>(a,b)(rng);}
  int ri(int a,int b){return std::uniform_int_distribution<int>(a,b)(rng);}
+ double aiRand(double a,double b){return std::uniform_real_distribution<double>(a,b)(aiRng);}
+ int aiRi(int a,int b){return std::uniform_int_distribution<int>(a,b)(aiRng);}
  void traffic(double z){int l=ri(0,3); bool truck=rand(0,1)<(stage==2?.45:.22); cars.push_back({z,lane(l),rand(23,30),truck?1.02:.78,ri(0,6),truck,false,true,lane(l),rand(3,9),0});}
  public:
  int stage=0; State state=State::Menu; double distance=0,speed=0,x=0,vx=0,time=0; int passed=0, eliminated=0, score=0; std::vector<Car> cars; std::string reason;
- explicit Game(unsigned seed=20261210):rng(seed),baseSeed(seed){}
+ explicit Game(unsigned seed=20261210):rng(seed),aiRng(seed^0x9E3779B9u),baseSeed(seed){}
  const Stage& cfg()const{return stages[stage];}
- void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; cars.push_back({z,lane(l),rand(26,43)+stage*1.1,.78,i%7,false,true,true,lane(l),rand(1,5),i+1});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
+ Surface surface()const{return surfaceAt(stage,distance);}
+ void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); aiRng.seed(baseSeed+stage*104729u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; double sp=rand(26,43)+stage*1.1; cars.push_back({z,lane(l),sp,.78,i%7,false,true,true,lane(l),rand(1,5),i+1,sp,aiRand(0,.4),aiRand(2,5),0});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
  void newRun(){score=0;start(0);}
  void next(){if(state!=State::Complete)return; if(stage==5)state=State::Won;else start(stage+1);}
  void fail(std::string why){state=State::Crashed;reason=std::move(why);}
  int rank()const{int r=1;for(auto&c:cars)if(c.rival&&c.alive&&c.z>distance)r++;return r;}
  int survivors()const{return 12-eliminated;}
  void step(double dt,Input in){if(state!=State::Racing||dt<=0)return;dt=std::min(dt,.05);time+=dt;const auto&s=cfg();double prev=distance, oldx=x;
- double maxSpeed=64+stage*2.5;
- speed=clamp(speed+(in.gas?12.5: -4.5)*dt-(in.brake?25:0)*dt,0,maxSpeed);
- double steer=(int(in.right)-int(in.left));double desired=steer*(2.2+speed*.069)*s.grip;
- vx+=(desired-vx)*std::min(1.0,dt*(in.left||in.right?7.0:9.0)*s.grip);
+ const SurfaceMod sm=surfaceMod(surfaceAt(stage,distance));
+ double maxSpeed=(64+stage*2.5)*sm.speed;
+ speed=clamp(speed+(in.gas?12.5*sm.accel: -4.5)*dt-(in.brake?25*sm.brake:0)*dt,0,maxSpeed);
+ double steer=(int(in.right)-int(in.left));double desired=steer*(2.2+speed*.069)*s.grip*sm.grip;
+ vx+=(desired-vx)*std::min(1.0,dt*(in.left||in.right?7.0:9.0)*s.grip*sm.grip);
  x+=vx*dt-slope(distance,s)*speed*dt*.48;distance+=speed*dt;
  if(std::abs(x)>4.90){fail("SAIDA DA PISTA");return;}
  for(auto&c:cars){if(!c.alive)continue;double oldz=c.z, oldcx=c.x;c.z+=c.speed*dt;c.cooldown-=dt;
- if(c.rival&&c.cooldown<=0){int l=ri(0,3); c.target=lane(l);c.cooldown=rand(3,7);}
+ if(c.rival){
+  // Light rubber-banding: ease off when far ahead, push when dropped back.
+  c.aiTimer-=dt;
+  if(c.aiTimer<=0){double gap=c.z-distance,target=c.baseSpeed-(2.2+stage*.35)*clamp(gap/40.0,-1.0,1.0);
+    c.speed+=(clamp(target,18.0,58.0+stage*2.0)-c.speed)*.35;c.aiTimer=.4;}
+  // Line intent: left / optimal / right, re-decided every few seconds.
+  c.lineTimer-=dt;
+  if(c.cooldown<=0){if(c.lineTimer<=0){c.lineBias=aiRi(-1,1);c.lineTimer=aiRand(2.5,5.0);}
+    c.target=lane(clamp(1+c.lineBias,0,3));c.cooldown=rand(3,7);}
+ }
  // Traffic-aware rival lane changes: avoid occupied target lanes near the car.
- if(c.rival){bool blocked=false;for(const auto&o:cars)if(&o!=&c&&o.alive&&std::abs(o.z-c.z)<11&&std::abs(o.x-c.target)<1.5)blocked=true;if(!blocked)c.x+=clamp(c.target-c.x,-1.6*dt,1.6*dt);}
+ if(c.rival){bool blocked=false;for(const auto&o:cars)if(&o!=&c&&o.alive&&std::abs(o.z-c.z)<14&&std::abs(o.x-c.target)<1.5)blocked=true;if(!blocked)c.x+=clamp(c.target-c.x,-1.6*dt,1.6*dt);}
  double a=oldz-prev,b=c.z-distance;double t=std::abs(b-a)>1e-9?clamp(-a/(b-a),0,1):0;double dz=a+(b-a)*t;double dx=(oldcx-oldx)+(c.x-x-oldcx+oldx)*t;
  if(std::abs(dz)<(c.truck?5.6:3.3)&&std::abs(dx)<c.w+.78){fail("COLISAO - ELIMINADO");return;}
  if(a>0&&b<=0)passed++;

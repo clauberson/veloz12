@@ -6,7 +6,7 @@ Jogo original de corrida e sobrevivência em C++17, inspirado na dinâmica obser
 
 ## Jogabilidade
 
-Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais usam lógica de mudança de faixa e podem ser eliminados por colisões. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
+Complete seis trechos de estrada de quatro faixas antes que o tempo termine. Desvie de carros, caminhões e outros pilotos. Uma colisão ou saída da pista encerra a tentativa da fase. O jogador pode repetir a fase, mantendo os pontos das anteriores. A posição depende dos adversários ativos à frente. Os 11 rivais usam lógica de mudança de faixa, intenção de linha e acompanhamento suave da distância, e podem ser eliminados por colisões. Trechos de areia, cascalho, água, gelo, asfalto quente e maglev alteram velocidade, frenagem e aderência. A campanha termina ao completar a sexta fase, mesmo que o jogador não chegue em primeiro. Não há multiplayer online nesta versão.
 
 | Fase | Ambiente | Distância | Tempo máximo |
 |---|---|---:|---:|
@@ -72,7 +72,7 @@ SDL_VIDEODRIVER=dummy ./build/veloz12 --preview fase.ppm 4
 
 ## Arquitetura
 
-- `src/game.hpp`: regras, seis configurações de fase, física simplificada, tráfego, rivais, estados e pontuação.
+- `src/game.hpp`: regras, seis configurações de fase, zonas de superfície, física simplificada, tráfego, rivais com intenção de linha e distância adaptativa, estados e pontuação.
 - `src/main.cpp`: gráficos SDL2, projeção de estrada, cockpit, retrovisor, HUD, menus e loop de simulação.
 - `src/sdl_compat.hpp`: cabeçalho SDL2 normal quando disponível; fallback ABI mínimo para Linux com runtime sem headers.
 - `tests/`: testes automatizados de regras e campanha.
