@@ -30,4 +30,14 @@ Game rr; rr.start(0); rr.cars.clear();
 Car ag{}; ag.z=rr.distance+15; ag.x=lane(3); ag.speed=ag.baseSpeed=30; ag.w=.78; ag.alive=true; ag.rival=true; ag.temper=int(Temper::Aggressive); ag.cooldown=0; ag.aiTimer=1; ag.id=1;
 rr.cars.push_back(ag);rr.step(1./120,{});
 check(rr.cars[0].target==lane(1),"aggressive rival targets the player lane");
+Game pk; pk.start(0); pk.cars.clear();
+pk.pickups.push_back({pk.distance+5,pk.x,PickupType::Shield,true});
+for(int i=0;i<120&&pk.shield==0;i++) pk.step(1./120,{false,false,true,false});
+check(pk.shield==1,"shield pickup collected");
+Car hit{}; hit.z=pk.distance+2; hit.x=pk.x; hit.speed=0; hit.w=.78; hit.alive=true;
+pk.cars.push_back(hit);pk.step(1./120,{});
+check(pk.state==State::Racing&&pk.shield==0&&pk.invuln>0,"shield absorbs one impact");
+pk.pickups.push_back({pk.distance+5,pk.x,PickupType::Slow,true});
+for(int i=0;i<120&&pk.slowTimer==0;i++) pk.step(1./120,{false,false,true,false});
+check(pk.slowTimer>0,"slow pickup collected");
 std::cout<<"All game rules passed\n";}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -64,6 +64,8 @@ inline constexpr const char* rivalTags[11]={"ZIG","MURALHA","FURA","LASER","TART
 struct Car {double z,x,speed,w; int color; bool truck=false,rival=false,alive=true; double target=0, cooldown=0; int id=0;
   double baseSpeed=0, aiTimer=0, lineTimer=0; int lineBias=0; bool nearMissed=false;
   int temper=int(Temper::Normal); const char* tag=""; double signalTimer=0, brakeTimer=0;};
+enum class PickupType {Shield, Turbo, Slow};
+struct Pickup {double z,x; PickupType type; bool active=true;};
 enum class State {Menu, Racing, Paused, Crashed, Complete, Won};
 inline double clamp(double x,double a,double b){return std::max(a,std::min(b,x));}
 inline double lane(int i){return -3.6+2.4*i;}
@@ -81,17 +83,19 @@ class Game {
   cars.push_back({z,lane(l),sp,truck?1.02:.78,ri(0,6),truck,false,true,lane(l),rand(3,9),0,sp,aiRand(2,6),aiRand(4,9),0,false,0,"",0.0,0.0});}
  public:
  int stage=0; State state=State::Menu; double distance=0,speed=0,x=0,vx=0,time=0; int passed=0, eliminated=0, score=0, combo=0, nearMisses=0; double comboTimer=0;
- double boost=0, boostTimer=0; std::string lastEvent; double eventTimer=0; std::vector<Car> cars; std::string reason;
+ double boost=0, boostTimer=0; std::string lastEvent; double eventTimer=0;
+ int shield=0; double slowTimer=0, invuln=0, pickupAt=0; std::vector<Pickup> pickups;
+ std::vector<Car> cars; std::string reason;
  explicit Game(unsigned seed=20261210):rng(seed),aiRng(seed^0x9E3779B9u),baseSeed(seed){}
  const Stage& cfg()const{return stages[stage];}
  Surface surface()const{return surfaceAt(stage,distance);}
- void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();combo=0;comboTimer=0;nearMisses=0;boost=0;boostTimer=0;lastEvent.clear();eventTimer=0;cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); aiRng.seed(baseSeed+stage*104729u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; double sp=rand(26,43)+stage*1.1; cars.push_back({z,lane(l),sp,.78,i%7,false,true,true,lane(l),rand(1,5),i+1,sp,aiRand(0,.4),aiRand(2,5),0,false,i%4,rivalTags[i],0.0,0.0});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
+ void start(int index=0){stage=std::clamp(index,0,5);state=State::Racing; distance=0;speed=24;x=lane(1);vx=0;time=0;passed=0;eliminated=0;reason.clear();combo=0;comboTimer=0;nearMisses=0;boost=0;boostTimer=0;lastEvent.clear();eventTimer=0;shield=0;slowTimer=0;invuln=0;pickupAt=320;pickups.clear();cars.clear();spawnAt=130; rng.seed(baseSeed+stage*7919u); aiRng.seed(baseSeed+stage*104729u); for(int i=0;i<11;i++){int l=(i+2)%4; double z=19+i*19; double sp=rand(26,43)+stage*1.1; cars.push_back({z,lane(l),sp,.78,i%7,false,true,true,lane(l),rand(1,5),i+1,sp,aiRand(0,.4),aiRand(2,5),0,false,i%4,rivalTags[i],0.0,0.0});} for(double z=260;z<660;z+=55/cfg().density)traffic(z);spawnAt=660;}
  void newRun(){score=0;start(0);}
  void next(){if(state!=State::Complete)return; if(stage==5)state=State::Won;else start(stage+1);}
  void fail(std::string why){state=State::Crashed;reason=std::move(why);}
  int rank()const{int r=1;for(auto&c:cars)if(c.rival&&c.alive&&c.z>distance)r++;return r;}
  int survivors()const{return 12-eliminated;}
- void step(double dt,Input in){if(state!=State::Racing||dt<=0)return;dt=std::min(dt,.05);time+=dt;eventTimer=std::max(0.0,eventTimer-dt);const auto&s=cfg();double prev=distance, oldx=x;
+ void step(double dt,Input in){if(state!=State::Racing||dt<=0)return;dt=std::min(dt,.05);time+=dt;eventTimer=std::max(0.0,eventTimer-dt);slowTimer=std::max(0.0,slowTimer-dt);invuln=std::max(0.0,invuln-dt);const auto&s=cfg();double prev=distance, oldx=x;
  if(in.boost&&boost>0&&boostTimer<=0){boostTimer=1.2;boost=std::max(0.0,boost-.38);}
  boostTimer=std::max(0.0,boostTimer-dt);
  comboTimer=std::max(0.0,comboTimer-dt);if(comboTimer<=0)combo=0;
@@ -102,12 +106,19 @@ class Game {
  vx+=(desired-vx)*std::min(1.0,dt*(in.left||in.right?7.0:9.0)*s.grip*sm.grip);
  x+=vx*dt-slope(distance,s)*speed*dt*.48;distance+=speed*dt;
  if(std::abs(x)>4.90){fail("SAIDA DA PISTA");return;}
+ while(pickupAt<distance+690){pickups.push_back({pickupAt,lane(aiRi(0,3)),static_cast<PickupType>(aiRi(0,2)),true});pickupAt+=aiRand(300,450);}
+ for(auto&p:pickups)if(p.active&&p.z>=prev&&p.z<=distance&&std::abs(p.x-x)<1.2){p.active=false;score+=50;
+  if(p.type==PickupType::Shield){shield=1;lastEvent="ESCUDO COLETADO";}
+  else if(p.type==PickupType::Turbo){boost=1;lastEvent="TURBO EXTRA";}
+  else {slowTimer=2.5;lastEvent="REDUTOR ATIVO";}
+  eventTimer=1.5;}
  for(auto&c:cars){if(!c.alive)continue;double oldz=c.z, oldcx=c.x;c.z+=c.speed*dt;c.cooldown-=dt;
  if(c.rival){
   // Light rubber-banding: ease off when far ahead, push when dropped back.
   c.aiTimer-=dt;
   if(c.aiTimer<=0){double gap=c.z-distance,target=c.baseSpeed-(2.2+stage*.35)*clamp(gap/40.0,-1.0,1.0);
-    c.speed+=(clamp(target,18.0,58.0+stage*2.0)-c.speed)*.35;c.aiTimer=.4;}
+    double capped=clamp(target,18.0,58.0+stage*2.0);if(slowTimer>0)capped*=.8;
+    c.speed+=(capped-c.speed)*.35;c.aiTimer=.4;}
   // Line intent: left / optimal / right, re-decided every few seconds.
   c.lineTimer-=dt;
   if(c.cooldown<=0){if(c.lineTimer<=0){c.lineBias=aiRi(-1,1);c.lineTimer=aiRand(2.5,5.0);}
@@ -128,7 +139,11 @@ class Game {
   else if(c.brakeTimer<=0&&c.speed<c.baseSpeed)c.speed=std::min(c.baseSpeed,c.speed+4.0*dt);
  }
  double a=oldz-prev,b=c.z-distance;double t=std::abs(b-a)>1e-9?clamp(-a/(b-a),0,1):0;double dz=a+(b-a)*t;double dx=(oldcx-oldx)+(c.x-x-oldcx+oldx)*t;
- if(std::abs(dz)<(c.truck?5.6:3.3)&&std::abs(dx)<c.w+.78){fail("COLISAO - ELIMINADO");return;}
+ if(std::abs(dz)<(c.truck?5.6:3.3)&&std::abs(dx)<c.w+.78){
+  if(invuln>0){}
+  else if(shield>0){shield=0;invuln=1.2;speed*=.70;lastEvent="ESCUDO ABSORVEU O IMPACTO";eventTimer=1.8;}
+  else {fail("COLISAO - ELIMINADO");return;}
+ }
  if(!c.nearMissed&&((a>0&&b<=0)||(a<0&&b>0))&&std::abs(dx)<c.w+2.0){c.nearMissed=true;combo=std::min(combo+1,20);comboTimer=2.5;boost=std::min(1.0,boost+.12+combo*.01);score+=25*combo;nearMisses++;}
  if(a>0&&b<=0)passed++;
  }
