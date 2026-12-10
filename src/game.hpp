@@ -8,7 +8,8 @@
 namespace veloz {
 struct RGB {int r,g,b;};
 struct Stage {const char* name; const char* subtitle; double length, density, curve, limit, grip; RGB sky, horizon, terrain, hills, accent; bool night, rain;};
-inline constexpr std::array<Stage,6> stages{{
+// Defaults are compiled in; config.hpp can override numeric fields at startup.
+inline std::array<Stage,6> stages{{
  {"01 / COSTA DOURADA","LITORAL | INTRODUCAO",2600,1.0,.65,110,1.0,{91,175,205},{237,222,175},{181,166,91},{91,132,103},{255,196,79},false,false},
  {"02 / SERRA VERDE","MONTANHAS | CURVAS",3300,1.20,1.35,135,.96,{127,177,190},{228,232,198},{108,143,77},{51,99,83},{205,230,110},false,false},
  {"03 / ROTA DE COBRE","DESERTO | CAMINHOES",3900,1.40,.8,155,.92,{226,151,105},{255,222,153},{182,111,68},{132,74,61},{255,172,76},false,false},
@@ -16,6 +17,8 @@ inline constexpr std::array<Stage,6> stages{{
  {"05 / FRENTE FRIA","CHUVA | BAIXA ADERENCIA",4900,1.70,1.4,205,.66,{77,105,126},{163,182,190},{69,100,94},{50,77,83},{124,218,235},false,true},
  {"06 / ULTIMA LUZ","FINAL | TRAFEGO EXTREMO",5500,1.90,1.65,225,.87,{171,93,111},{253,177,116},{116,96,83},{97,62,84},{255,195,76},false,false}
 }};
+struct PhysicsTuning {double maxSpeed=1, accel=1, brake=1, steer=1;};
+inline PhysicsTuning physicsTuning{};
 struct Input {bool left=false,right=false,gas=false,brake=false;};
 // Surface modifiers mirror the *structure* of the original game's surfparm.csv
 // (multiplicative speed/brake/grip adjustments). Numbers are original.
@@ -85,9 +88,9 @@ class Game {
  int survivors()const{return 12-eliminated;}
  void step(double dt,Input in){if(state!=State::Racing||dt<=0)return;dt=std::min(dt,.05);time+=dt;const auto&s=cfg();double prev=distance, oldx=x;
  const SurfaceMod sm=surfaceMod(surfaceAt(stage,distance));
- double maxSpeed=(64+stage*2.5)*sm.speed;
- speed=clamp(speed+(in.gas?12.5*sm.accel: -4.5)*dt-(in.brake?25*sm.brake:0)*dt,0,maxSpeed);
- double steer=(int(in.right)-int(in.left));double desired=steer*(2.2+speed*.069)*s.grip*sm.grip;
+ double maxSpeed=(64+stage*2.5)*sm.speed*physicsTuning.maxSpeed;
+ speed=clamp(speed+(in.gas?12.5*sm.accel*physicsTuning.accel: -4.5)*dt-(in.brake?25*sm.brake*physicsTuning.brake:0)*dt,0,maxSpeed);
+ double steer=(int(in.right)-int(in.left));double desired=steer*(2.2+speed*.069)*s.grip*sm.grip*physicsTuning.steer;
  vx+=(desired-vx)*std::min(1.0,dt*(in.left||in.right?7.0:9.0)*s.grip*sm.grip);
  x+=vx*dt-slope(distance,s)*speed*dt*.48;distance+=speed*dt;
  if(std::abs(x)>4.90){fail("SAIDA DA PISTA");return;}
