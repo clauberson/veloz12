@@ -40,4 +40,13 @@ check(pk.state==State::Racing&&pk.shield==0&&pk.invuln>0,"shield absorbs one imp
 pk.pickups.push_back({pk.distance+5,pk.x,PickupType::Slow,true});
 for(int i=0;i<120&&pk.slowTimer==0;i++) pk.step(1./120,{false,false,true,false});
 check(pk.slowTimer>0,"slow pickup collected");
+Game jp; jp.start(0); jp.cars.clear(); jp.distance=2429.99; jp.speed=40;
+jp.step(1./120,{false,false,true,false});jp.cars.clear();
+check(jp.airborne,"ramp launches the kart");
+Car inAir{};inAir.z=jp.distance+2;inAir.x=jp.x;inAir.speed=0;inAir.w=.78;inAir.alive=true;inAir.cooldown=100;
+jp.cars.push_back(inAir);jp.step(1./120,{});
+check(jp.state==State::Racing,"airborne clears traffic");
+jp.airHeight=.01;jp.jumpV=-1;jp.airborne=true;
+for(int i=0;i<20&&jp.state==State::Racing;i++){jp.cars[0].z=jp.distance+1;jp.cars[0].x=jp.x;jp.step(1./120,{});}
+check(jp.state==State::Crashed,"landing on a car eliminates");
 std::cout<<"All game rules passed\n";}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

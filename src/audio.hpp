@@ -7,7 +7,7 @@ namespace veloz {
 class Audio {
  SDL_AudioDeviceID dev=0;
  std::atomic<int> speedKmh{0};
- std::atomic<int> flags{0}; // 1 = impact, 2 = last lap, 4 = muted, 8 = boost, 16 = item
+ std::atomic<int> flags{0}; // 1 = impact, 2 = last lap, 4 = muted, 8 = boost, 16 = item, 32 = airborne
  static constexpr double FREQ=22050.0;
  static void SDLCALL mix(void* user,Uint8* raw,int len){
   Audio* self=static_cast<Audio*>(user);
@@ -35,7 +35,8 @@ class Audio {
    double beep=(fl&2)?std::sin(elapsed*6.283185*880.0)*0.10*bool(int(elapsed*2)&1):0.0;
    double whoosh=(fl&8)?noise*0.22:0.0;
    double chime=(fl&16)?std::sin(elapsed*6.283185*1320.0)*0.10:0.0;
-   double v=(engine*volume+bass*volume*0.6+noise*envelope*0.45+beep*volume+whoosh+chime)*32767.0;
+   double airTone=(fl&32)?std::sin(elapsed*6.283185*(440.0+sp*4.0))*0.08:0.0;
+   double v=(engine*volume+bass*volume*0.6+noise*envelope*0.45+beep*volume+whoosh+chime+airTone)*32767.0;
    if(v>32767) v=32767;
    else if(v<-32767) v=-32767;
    out[2*i]=out[2*i+1]=Sint16(v);
@@ -53,9 +54,9 @@ class Audio {
   return dev!=0;
  }
  void close(){if(dev){SDL_PauseAudioDevice(dev,1);SDL_CloseAudioDevice(dev);dev=0;}}
- void update(double speed,bool impact,bool lastLap,bool muted,bool boosting=false,bool item=false){
+ void update(double speed,bool impact,bool lastLap,bool muted,bool boosting=false,bool item=false,bool airborne=false){
   speedKmh.store(int(speed*3.6));
-  int f=impact?1:0; if(lastLap)f|=2; if(muted)f|=4; if(boosting)f|=8; if(item)f|=16;
+  int f=impact?1:0; if(lastLap)f|=2; if(muted)f|=4; if(boosting)f|=8; if(item)f|=16; if(airborne)f|=32;
   flags.store(f);
  }
  bool ready()const{return dev!=0;}
